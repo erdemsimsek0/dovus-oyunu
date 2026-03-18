@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dövüş Oyunu 💥</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Bangers&family=Nunito:wght@800;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --yellow: #FFD700;
+    --red: #ff2233;
+    --blue: #0033cc;
+    --punch-color: #ff4400;
+    --slap-color: #ff00aa;
+    --kick-color: #00ccff;
+    --hp-green: #00ff88;
+    --hp-yellow: #ffcc00;
+    --hp-red: #ff2233;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: #fff;
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* Animated scanline BG */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,136,0.015) 2px, rgba(0,255,136,0.015) 4px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(100px);
+    opacity: 0.12;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { width:500px; height:500px; background:#ff2233; top:-100px; left:-100px; animation: orbDrift 12s ease-in-out infinite alternate; }
+  .orb2 { width:400px; height:400px; background:#0033cc; bottom:-100px; right:-100px; animation: orbDrift 10s ease-in-out infinite alternate-reverse; }
+  @keyframes orbDrift {
+    from { transform: translate(0,0) scale(1); }
+    to { transform: translate(40px, 30px) scale(1.15); }
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 30px;
+    gap: 18px;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    text-align: center;
+  }
+  .game-title {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(36px, 8vw, 72px);
+    letter-spacing: 6px;
+    line-height: 1;
+    background: linear-gradient(135deg, #ff2233 0%, #ff8800 40%, #FFD700 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 20px rgba(255,34,51,0.5));
+    animation: titlePulse 3s ease-in-out infinite;
+  }
+  @keyframes titlePulse {
+    0%,100% { filter: drop-shadow(0 0 20px rgba(255,34,51,0.5)); }
+    50% { filter: drop-shadow(0 0 40px rgba(255,136,0,0.8)); }
+  }
+  .game-sub {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 14px;
+    letter-spacing: 5px;
+    color: rgba(255,255,255,0.3);
+    margin-top: 4px;
+  }
+
+  /* ===== HP BAR ===== */
+  .hp-section {
+    width: 100%;
+    max-width: 600px;
+  }
+  .hp-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .hp-label {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: rgba(255,255,255,0.4);
+  }
+  .hp-number {
+    font-family: 'Bangers', cursive;
+    font-size: 20px;
+    letter-spacing: 2px;
+    transition: color 0.4s;
+  }
+  .hp-track {
+    width: 100%;
+    height: 18px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.1);
+    position: relative;
+  }
+  .hp-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1), background 0.5s;
+    position: relative;
+  }
+  .hp-fill::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 6px; right: 6px;
+    height: 4px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 999px;
+  }
+  /* Shake hp bar on hit */
+  .hp-track.shake {
+    animation: hpShake 0.3s ease-out;
+  }
+  @keyframes hpShake {
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-5px)}
+    75%{transform:translateX(5px)}
+  }
+
+  /* ===== ARENA ===== */
+  .arena {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    position: relative;
+    min-height: 420px;
+  }
+
+  /* Left panel - attack buttons */
+  .attack-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px 16px;
+    background: rgba(0,0,0,0.3);
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+    width: 130px;
+  }
+
+  .atk-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 10px;
+    border-radius: 16px;
+    border: 2px solid;
+    background: rgba(0,0,0,0.4);
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+    font-family: 'Bebas Neue', cursive;
+    letter-spacing: 2px;
+  }
+  .atk-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .atk-btn:hover { transform: scale(1.06) translateX(3px); }
+  .atk-btn:hover::before { opacity: 1; }
+  .atk-btn:active { transform: scale(0.94); }
+  .atk-btn.firing { animation: btnFire 0.3s ease-out; }
+  @keyframes btnFire {
+    0% { transform: scale(1); }
+    30% { transform: scale(0.88) translateX(-4px); }
+    100% { transform: scale(1); }
+  }
+
+  /* Punch */
+  .atk-btn.punch { border-color: var(--punch-color); }
+  .atk-btn.punch::before { background: radial-gradient(circle at center, rgba(255,68,0,0.2), transparent); }
+  .atk-btn.punch:hover { box-shadow: 0 0 20px rgba(255,68,0,0.4), inset 0 0 15px rgba(255,68,0,0.1); }
+  /* Slap */
+  .atk-btn.slap { border-color: var(--slap-color); }
+  .atk-btn.slap::before { background: radial-gradient(circle at center, rgba(255,0,170,0.2), transparent); }
+  .atk-btn.slap:hover { box-shadow: 0 0 20px rgba(255,0,170,0.4), inset 0 0 15px rgba(255,0,170,0.1); }
+  /* Kick */
+  .atk-btn.kick { border-color: var(--kick-color); }
+  .atk-btn.kick::before { background: radial-gradient(circle at center, rgba(0,204,255,0.2), transparent); }
+  .atk-btn.kick:hover { box-shadow: 0 0 20px rgba(0,204,255,0.4), inset 0 0 15px rgba(0,204,255,0.1); }
+
+  .atk-icon { font-size: 34px; line-height: 1; }
+  .atk-name { font-size: 15px; }
+  .atk-dmg { font-size: 11px; opacity: 0.6; }
+
+  /* Center - model stage */
+  .model-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative;
+    padding: 20px 10px 0;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 80%, rgba(255,34,51,0.06) 0%, transparent 70%);
+  }
+
+  /* Floor */
+  .model-stage::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 40px;
+    background: linear-gradient(to top, rgba(255,34,51,0.08), transparent);
+    border-top: 1px solid rgba(255,34,51,0.15);
+  }
+
+  /* Model wrapper — all visual states applied here */
+  .model-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 2;
+    transition: filter 0.6s ease;
+    transform-origin: bottom center;
+  }
+
+  .model-img {
+    max-height: 340px;
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
+    transition: filter 0.5s ease, transform 0.3s ease;
+    image-rendering: auto;
+  }
+
+  /* ===== DAMAGE STATES (CSS filters on model-wrap) ===== */
+  /* State 0: fresh — no filter */
+  .model-wrap.state-0 .model-img { filter: none; }
+
+  /* State 1: slight bruise — warm tint */
+  .model-wrap.state-1 .model-img {
+    filter: sepia(0.2) saturate(1.3) hue-rotate(-5deg);
+  }
+
+  /* State 2: bruised — reddish */
+  .model-wrap.state-2 .model-img {
+    filter: sepia(0.4) saturate(1.8) hue-rotate(-10deg) brightness(0.9);
+  }
+
+  /* State 3: badly bruised — red/purple */
+  .model-wrap.state-3 .model-img {
+    filter: sepia(0.6) saturate(2.5) hue-rotate(-20deg) brightness(0.8) contrast(1.1);
+  }
+
+  /* State 4: very beaten — dark purple */
+  .model-wrap.state-4 .model-img {
+    filter: sepia(0.8) saturate(3) hue-rotate(240deg) brightness(0.7) contrast(1.2);
+  }
+
+  /* State 5: KO / crying — near grayscale desaturated + very dark */
+  .model-wrap.state-5 .model-img {
+    filter: grayscale(0.7) brightness(0.55) contrast(1.3) saturate(0.3);
+  }
+
+  /* HIT flash overlay */
+  .model-wrap.hit-flash .model-img {
+    animation: hitFlash 0.35s ease-out;
+  }
+  @keyframes hitFlash {
+    0% { filter: brightness(3) saturate(0) !important; }
+    40% { filter: brightness(2) saturate(0.5) !important; }
+    100% { } /* returns to current state filter */
+  }
+
+  /* Shake on hit */
+  .model-wrap.hit-shake {
+    animation: modelShake 0.4s cubic-bezier(0.36,0.07,0.19,0.97);
+  }
+  @keyframes modelShake {
+    0%,100%{transform:translateX(0) rotate(0deg)}
+    15%{transform:translateX(12px) rotate(2deg)}
+    30%{transform:translateX(-10px) rotate(-2deg)}
+    45%{transform:translateX(8px) rotate(1deg)}
+    60%{transform:translateX(-6px) rotate(-1deg)}
+    75%{transform:translateX(4px)}
+  }
+
+  /* KO wobble */
+  .model-wrap.ko-wobble {
+    animation: koWobble 0.8s ease-out;
+  }
+  @keyframes koWobble {
+    0%{transform:rotate(0deg)}
+    20%{transform:rotate(-8deg)}
+    40%{transform:rotate(10deg)}
+    60%{transform:rotate(-6deg)}
+    80%{transform:rotate(4deg)}
+    100%{transform:rotate(0deg)}
+  }
+
+  /* Emotion badge over model */
+  .emotion-badge {
+    position: absolute;
+    top: 10px;
+    right: -10px;
+    font-size: 32px;
+    animation: badgePop 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+    z-index: 5;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.8));
+  }
+  @keyframes badgePop {
+    from { transform: scale(0) rotate(-20deg); opacity:0; }
+    to { transform: scale(1) rotate(0deg); opacity:1; }
+  }
+
+  /* Stars / pain indicators */
+  .pain-stars {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .star {
+    font-size: 18px;
+    animation: starSpin 0.5s ease-out;
+  }
+  @keyframes starSpin {
+    from { transform: scale(0) rotate(-90deg); opacity:0; }
+    to { transform: scale(1) rotate(0deg); opacity:1; }
+  }
+
+  /* ===== FLYING ATTACK ANIMATIONS ===== */
+  .hit-fx {
+    position: absolute;
+    font-size: 52px;
+    pointer-events: none;
+    z-index: 10;
+    animation: fxFly 0.6s cubic-bezier(0.22,1,0.36,1) forwards;
+    filter: drop-shadow(0 0 12px currentColor);
+  }
+  @keyframes fxFly {
+    0%   { opacity:1; transform: translate(var(--fx-x0), var(--fx-y0)) scale(0.4) rotate(var(--fx-r0)); }
+    60%  { opacity:1; transform: translate(var(--fx-x1), var(--fx-y1)) scale(1.4) rotate(var(--fx-r1)); }
+    100% { opacity:0; transform: translate(var(--fx-x2), var(--fx-y2)) scale(0.6) rotate(var(--fx-r2)); }
+  }
+
+  /* Impact burst */
+  .impact-burst {
+    position: absolute;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9;
+    animation: burstOut 0.4s ease-out forwards;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  @keyframes burstOut {
+    0% { transform: translate(-50%,-50%) scale(0); opacity:1; }
+    100% { transform: translate(-50%,-50%) scale(3); opacity:0; }
+  }
+
+  /* Damage number floating */
+  .dmg-number {
+    position: absolute;
+    font-family: 'Bangers', cursive;
+    font-size: 36px;
+    pointer-events: none;
+    z-index: 11;
+    letter-spacing: 2px;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.8), -1px -1px 0 rgba(0,0,0,0.8);
+    animation: dmgFloat 1s ease-out forwards;
+    white-space: nowrap;
+  }
+  @keyframes dmgFloat {
+    0%   { opacity:1; transform: translate(-50%, 0) scale(1.2); }
+    30%  { opacity:1; transform: translate(-50%, -30px) scale(1.3); }
+    100% { opacity:0; transform: translate(-50%, -80px) scale(0.8); }
+  }
+
+  /* Tears */
+  .tear {
+    position: absolute;
+    width: 6px; height: 12px;
+    border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+    background: linear-gradient(to bottom, #88ccff, #4488ff);
+    pointer-events: none;
+    z-index: 6;
+    animation: tearFall 0.8s ease-in forwards;
+  }
+  @keyframes tearFall {
+    0%   { opacity:1; transform: translateY(0); }
+    100% { opacity:0; transform: translateY(60px); }
+  }
+
+  /* Right panel - status */
+  .status-panel {
+    width: 110px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px 12px;
+    background: rgba(0,0,0,0.3);
+    border-left: 1px solid var(--border);
+  }
+
+  .stat-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .stat-icon { font-size: 22px; }
+  .stat-num {
+    font-family: 'Bangers', cursive;
+    font-size: 26px;
+    letter-spacing: 1px;
+    line-height: 1;
+    margin-top: 2px;
+  }
+  .stat-lbl {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 10px;
+    letter-spacing: 2px;
+    opacity: 0.4;
+    margin-top: 2px;
+  }
+
+  .stat-card.hits .stat-num { color: #ff4400; }
+  .stat-card.combo .stat-num { color: #FFD700; }
+  .stat-card.dmg .stat-num { color: #ff00aa; }
+
+  /* KO overlay */
+  .ko-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s;
+    border-radius: 24px;
+  }
+  .ko-overlay.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .ko-text {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(50px, 12vw, 90px);
+    letter-spacing: 8px;
+    background: linear-gradient(135deg, #ff2233, #ff8800);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: koTextAnim 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    filter: drop-shadow(0 0 30px rgba(255,34,51,0.8));
+  }
+  @keyframes koTextAnim {
+    from { transform: scale(3); opacity:0; }
+    to { transform: scale(1); opacity:1; }
+  }
+  .ko-sub {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 18px;
+    letter-spacing: 4px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 8px;
+  }
+  .restart-btn {
+    margin-top: 24px;
+    padding: 14px 36px;
+    background: linear-gradient(135deg, #ff2233, #ff6600);
+    border: none;
+    border-radius: 50px;
+    color: #fff;
+    font-family: 'Bangers', cursive;
+    font-size: 22px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    box-shadow: 0 8px 30px rgba(255,34,51,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .restart-btn:hover { transform: scale(1.06); box-shadow: 0 12px 40px rgba(255,34,51,0.6); }
+  .restart-btn:active { transform: scale(0.96); }
+
+  /* ===== LOG ===== */
+  .log-section {
+    width: 100%;
+    max-width: 700px;
+  }
+  .log-title {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 13px;
+    letter-spacing: 4px;
+    color: rgba(255,255,255,0.2);
+    margin-bottom: 8px;
+  }
+  .log-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 100px;
+    overflow: hidden;
+  }
+  .log-entry {
+    font-size: 12px;
+    color: rgba(255,255,255,0.45);
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    border-left: 2px solid rgba(255,255,255,0.1);
+    animation: logSlide 0.3s ease-out;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .log-entry:first-child {
+    color: rgba(255,255,255,0.75);
+    border-left-color: var(--yellow);
+  }
+  @keyframes logSlide {
+    from { opacity:0; transform: translateX(-10px); }
+    to { opacity:1; transform: translateX(0); }
+  }
+
+  /* Reset btn */
+  .reset-row {
+    display: flex;
+    justify-content: center;
+  }
+  .reset-btn {
+    padding: 10px 28px;
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 50px;
+    color: rgba(255,255,255,0.3);
+    font-family: 'Bebas Neue', cursive;
+    font-size: 14px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--red); color: var(--red); box-shadow: 0 0 20px rgba(255,34,51,0.2); }
+
+  /* Screen flash on heavy hit */
+  .screen-flash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0;
+  }
+  .screen-flash.flash {
+    animation: screenFlash 0.4s ease-out;
+  }
+  @keyframes screenFlash {
+    0% { opacity: 0.35; }
+    100% { opacity: 0; }
+  }
+
+  /* Mobile */
+  @media (max-width: 520px) {
+    .attack-panel { width: 90px; padding: 16px 10px; gap: 10px; }
+    .atk-icon { font-size: 26px; }
+    .atk-name { font-size: 13px; }
+    .status-panel { width: 80px; padding: 14px 8px; }
+    .stat-num { font-size: 22px; }
+    .model-img { max-height: 260px; }
+    .arena { min-height: 340px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="screen-flash" id="screenFlash"></div>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="game-title">DÖĞÜŞ!</div>
+    <div class="game-sub">her vuruşta acıtır 💥</div>
+  </header>
+
+  <!-- HP Bar -->
+  <div class="hp-section">
+    <div class="hp-label-row">
+      <span class="hp-label">CAN</span>
+      <span class="hp-number" id="hpNum" style="color: var(--hp-green)">100</span>
+    </div>
+    <div class="hp-track" id="hpTrack">
+      <div class="hp-fill" id="hpFill" style="width:100%; background: var(--hp-green);"></div>
+    </div>
+  </div>
+
+  <!-- Arena -->
+  <div class="arena" id="arena">
+
+    <!-- Attack Buttons -->
+    <div class="attack-panel">
+      <button class="atk-btn punch" onclick="attack('punch')" id="btnPunch">
+        <span class="atk-icon">✊</span>
+        <span class="atk-name">YUMRUK</span>
+        <span class="atk-dmg">-15 CAN</span>
+      </button>
+      <button class="atk-btn slap" onclick="attack('slap')" id="btnSlap">
+        <span class="atk-icon">🖐</span>
+        <span class="atk-name">TOKAT</span>
+        <span class="atk-dmg">-10 CAN</span>
+      </button>
+      <button class="atk-btn kick" onclick="attack('kick')" id="btnKick">
+        <span class="atk-icon">🦵</span>
+        <span class="atk-name">TEKME</span>
+        <span class="atk-dmg">-25 CAN</span>
+      </button>
+    </div>
+
+    <!-- Model Stage -->
+    <div class="model-stage" id="modelStage">
+      <div class="model-wrap state-0" id="modelWrap">
+        <div class="pain-stars" id="painStars"></div>
+        <div class="emotion-badge" id="emotionBadge" style="display:none"></div>
+        <img
+          src="images/model.png"
+          class="model-img"
+          id="modelImg"
+          alt="Model"
+          onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 350%22><rect width=%22200%22 height=%22350%22 rx=%2220%22 fill=%22%23223%22/><text y=%22180%22 x=%22100%22 text-anchor=%22middle%22 font-size=%2280%22>🤨</text><text y=%22230%22 x=%22100%22 text-anchor=%22middle%22 font-size=%2220%22 fill=%22%23aaa%22 font-family=%22Arial%22>model.png</text><text y=%22260%22 x=%22100%22 text-anchor=%22middle%22 font-size=%2214%22 fill=%22%23666%22 font-family=%22Arial%22>images/ klasörüne koy</text></svg>'"
+        />
+      </div>
+    </div>
+
+    <!-- Stats Panel -->
+    <div class="status-panel">
+      <div class="stat-card hits">
+        <div class="stat-icon">👊</div>
+        <div class="stat-num" id="hitCount">0</div>
+        <div class="stat-lbl">VURUş</div>
+      </div>
+      <div class="stat-card combo">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-num" id="comboCount">0</div>
+        <div class="stat-lbl">KOMBo</div>
+      </div>
+      <div class="stat-card dmg">
+        <div class="stat-icon">💀</div>
+        <div class="stat-num" id="totalDmg">0</div>
+        <div class="stat-lbl">HASAR</div>
+      </div>
+    </div>
+
+    <!-- KO Overlay -->
+    <div class="ko-overlay" id="koOverlay">
+      <div class="ko-text">K.O.!</div>
+      <div class="ko-sub">😭 ADAM YIKILDI 😭</div>
+      <button class="restart-btn" onclick="restartGame()">YENİDEN BAŞLA</button>
+    </div>
+
+  </div><!-- /arena -->
+
+  <!-- Log -->
+  <div class="log-section">
+    <div class="log-title">SAVAŞ KAYDI</div>
+    <div class="log-feed" id="logFeed"></div>
+  </div>
+
+  <div class="reset-row">
+    <button class="reset-btn" onclick="restartGame()">🔄 SIFIRLA</button>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+// ========== GAME STATE ==========
+let hp = 100;
+let maxHp = 100;
+let hitCount = 0;
+let combo = 0;
+let comboTimer = null;
+let totalDmg = 0;
+let isKO = false;
+let isAnimating = false;
+
+// Damage config
+const ATTACKS = {
+  punch: {
+    base: 15,
+    variance: 6,
+    emoji: '✊',
+    color: '#ff4400',
+    fx: '💥',
+    label: 'YUMRUK',
+    r0: '-20deg', r1: '10deg', r2: '30deg',
+    x0: '-80px', y0: '0px',
+    x1: '10px',  y1: '-10px',
+    x2: '30px',  y2: '-30px',
+    burstColor: 'rgba(255,68,0,0.6)',
+    sounds: ['Tokatlandı!','Yüzüne yumruk!','Burnuna indi!','Çenesi çatladı!'],
+  },
+  slap: {
+    base: 10,
+    variance: 8,
+    emoji: '🖐',
+    color: '#ff00aa',
+    fx: '👋',
+    label: 'TOKAT',
+    r0: '-30deg', r1: '0deg', r2: '20deg',
+    x0: '-90px', y0: '-20px',
+    x1: '5px',   y1: '-5px',
+    x2: '20px',  y2: '-20px',
+    burstColor: 'rgba(255,0,170,0.6)',
+    sounds: ['Şaklayan tokat!','Kulağı çınladı!','Yanağı kızardı!','ŞAK diye vurdu!'],
+  },
+  kick: {
+    base: 25,
+    variance: 10,
+    emoji: '🦵',
+    color: '#00ccff',
+    fx: '👟',
+    label: 'TEKME',
+    r0: '-45deg', r1: '0deg', r2: '15deg',
+    x0: '-100px', y0: '40px',
+    x1: '0px',    y1: '0px',
+    x2: '20px',   y2: '-40px',
+    burstColor: 'rgba(0,204,255,0.6)',
+    sounds: ['Göbeğine tekme!','Dizinde patladı!','Havaya uçtu!','Gümbürtüyle indi!'],
+  }
+};
+
+// Damage states
+const STATES = [
+  { min: 80, state: 0, emotion: null,   stars: 0 },
+  { min: 60, state: 1, emotion: '😠',   stars: 1 },
+  { min: 40, state: 2, emotion: '😤',   stars: 2 },
+  { min: 20, state: 3, emotion: '😣',   stars: 3 },
+  { min: 5,  state: 4, emotion: '😭',   stars: 4 },
+  { min: 0,  state: 5, emotion: '😭💔', stars: 5 },
+];
+
+function getState(currentHp) {
+  for (let s of STATES) {
+    if (currentHp > s.min) return s;
+  }
+  return STATES[STATES.length - 1];
+}
+
+// ========== ATTACK ==========
+function attack(type) {
+  if (isKO || isAnimating) return;
+  isAnimating = true;
+
+  const cfg = ATTACKS[type];
+  const dmg = cfg.base + Math.floor(Math.random() * cfg.variance);
+  const isCrit = Math.random() < 0.15;
+  const finalDmg = isCrit ? Math.floor(dmg * 1.7) : dmg;
+
+  hp = Math.max(0, hp - finalDmg);
+  hitCount++;
+  totalDmg += finalDmg;
+
+  // Combo
+  if (comboTimer) clearTimeout(comboTimer);
+  combo++;
+  comboTimer = setTimeout(() => { combo = 0; updateStats(); }, 2000);
+
+  updateStats();
+  updateHP();
+  updateModelState();
+  playFX(type, finalDmg, isCrit);
+  addLog(cfg, finalDmg, isCrit, combo);
+
+  if (hp <= 0) {
+    setTimeout(() => triggerKO(), 700);
+  }
+
+  // Fire button animation
+  const btn = document.getElementById('btn' + type.charAt(0).toUpperCase() + type.slice(1));
+  btn.classList.add('firing');
+  setTimeout(() => btn.classList.remove('firing'), 350);
+
+  setTimeout(() => { isAnimating = false; }, 500);
+}
+
+// ========== HP UPDATE ==========
+function updateHP() {
+  const fill = document.getElementById('hpFill');
+  const num = document.getElementById('hpNum');
+  const track = document.getElementById('hpTrack');
+  const pct = Math.max(0, (hp / maxHp) * 100);
+
+  fill.style.width = pct + '%';
+
+  let color;
+  if (pct > 60) color = 'var(--hp-green)';
+  else if (pct > 30) color = 'var(--hp-yellow)';
+  else color = 'var(--hp-red)';
+
+  fill.style.background = `linear-gradient(90deg, ${color}, ${color}cc)`;
+  num.textContent = hp;
+  num.style.color = color;
+
+  // HP shake
+  track.classList.remove('shake');
+  void track.offsetWidth;
+  track.classList.add('shake');
+}
+
+// ========== MODEL STATE ==========
+function updateModelState() {
+  const wrap = document.getElementById('modelWrap');
+  const badge = document.getElementById('emotionBadge');
+  const stars = document.getElementById('painStars');
+  const s = getState(hp);
+
+  // Remove all state classes
+  wrap.className = wrap.className.replace(/state-\d/g, '').trim();
+  wrap.classList.add('state-' + s.state);
+
+  // Emotion badge
+  if (s.emotion) {
+    badge.textContent = s.emotion;
+    badge.style.display = 'block';
+  }
+
+  // Pain stars
+  stars.innerHTML = '';
+  for (let i = 0; i < s.stars; i++) {
+    const star = document.createElement('span');
+    star.className = 'star';
+    star.textContent = i % 2 === 0 ? '⭐' : '💫';
+    star.style.animationDelay = (i * 0.08) + 's';
+    stars.appendChild(star);
+  }
+
+  // Tears when crying
+  if (s.state >= 4) spawnTears();
+
+  // Hit shake
+  wrap.classList.remove('hit-shake', 'hit-flash');
+  void wrap.offsetWidth;
+  wrap.classList.add('hit-shake');
+  // Flash is complicated with state filter coexistence — skip for cleanliness
+}
+
+// ========== VISUAL FX ==========
+function playFX(type, dmg, isCrit) {
+  const stage = document.getElementById('modelStage');
+  const cfg = ATTACKS[type];
+
+  // Flying emoji
+  const fx = document.createElement('div');
+  fx.className = 'hit-fx';
+  fx.textContent = cfg.fx;
+  fx.style.color = cfg.color;
+  fx.style.setProperty('--fx-x0', cfg.x0);
+  fx.style.setProperty('--fx-y0', cfg.y0);
+  fx.style.setProperty('--fx-x1', cfg.x1);
+  fx.style.setProperty('--fx-y1', cfg.y1);
+  fx.style.setProperty('--fx-x2', cfg.x2);
+  fx.style.setProperty('--fx-y2', cfg.y2);
+  fx.style.setProperty('--fx-r0', cfg.r0);
+  fx.style.setProperty('--fx-r1', cfg.r1);
+  fx.style.setProperty('--fx-r2', cfg.r2);
+  // Random position on model
+  fx.style.left = (30 + Math.random() * 35) + '%';
+  fx.style.top = (20 + Math.random() * 40) + '%';
+  stage.appendChild(fx);
+
+  // Impact burst
+  const burst = document.createElement('div');
+  burst.className = 'impact-burst';
+  burst.style.background = cfg.burstColor;
+  burst.style.left = fx.style.left;
+  burst.style.top = fx.style.top;
+  stage.appendChild(burst);
+
+  // Damage number
+  const num = document.createElement('div');
+  num.className = 'dmg-number';
+  num.textContent = (isCrit ? '💥 KRIT! ' : '') + '-' + dmg;
+  num.style.color = isCrit ? '#FFD700' : cfg.color;
+  num.style.left = (35 + Math.random() * 25) + '%';
+  num.style.top = (15 + Math.random() * 20) + '%';
+  if (isCrit) num.style.fontSize = '44px';
+  stage.appendChild(num);
+
+  // Screen flash on crit or kick
+  if (isCrit || type === 'kick') {
+    const sf = document.getElementById('screenFlash');
+    sf.style.background = cfg.color;
+    sf.classList.remove('flash');
+    void sf.offsetWidth;
+    sf.classList.add('flash');
+  }
+
+  setTimeout(() => { fx.remove(); burst.remove(); num.remove(); }, 700);
+}
+
+function spawnTears() {
+  const wrap = document.getElementById('modelWrap');
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => {
+      const t = document.createElement('div');
+      t.className = 'tear';
+      t.style.left = (35 + Math.random() * 30) + '%';
+      t.style.top = (25 + Math.random() * 15) + '%';
+      wrap.appendChild(t);
+      setTimeout(() => t.remove(), 900);
+    }, i * 120);
+  }
+}
+
+// ========== STATS ==========
+function updateStats() {
+  document.getElementById('hitCount').textContent = hitCount;
+  document.getElementById('comboCount').textContent = combo > 1 ? combo + 'x' : combo;
+  document.getElementById('totalDmg').textContent = totalDmg;
+}
+
+// ========== LOG ==========
+function addLog(cfg, dmg, isCrit, combo) {
+  const feed = document.getElementById('logFeed');
+  const sound = cfg.sounds[Math.floor(Math.random() * cfg.sounds.length)];
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  const comboTxt = combo > 1 ? ` [${combo}x KOMBO!]` : '';
+  const critTxt = isCrit ? ' ⚡ KRİTİK!' : '';
+  entry.textContent = `${cfg.emoji} ${cfg.label}: ${sound} -${dmg} can${critTxt}${comboTxt}`;
+  feed.insertBefore(entry, feed.firstChild);
+  while (feed.children.length > 5) feed.removeChild(feed.lastChild);
+}
+
+// ========== KO ==========
+function triggerKO() {
+  isKO = true;
+  const wrap = document.getElementById('modelWrap');
+  wrap.classList.remove('hit-shake');
+  void wrap.offsetWidth;
+  wrap.classList.add('ko-wobble');
+
+  // Spawn a lot of tears
+  for (let i = 0; i < 5; i++) setTimeout(() => spawnTears(), i * 200);
+
+  setTimeout(() => {
+    document.getElementById('koOverlay').classList.add('visible');
+  }, 600);
+
+  addLog({ emoji: '💀', label: 'K.O.', sounds: ['Yıkıldı gitti!'] }, 0, false, 0);
+}
+
+// ========== RESTART ==========
+function restartGame() {
+  hp = 100;
+  hitCount = 0;
+  combo = 0;
+  totalDmg = 0;
+  isKO = false;
+  isAnimating = false;
+  if (comboTimer) clearTimeout(comboTimer);
+
+  updateHP();
+  updateStats();
+
+  const wrap = document.getElementById('modelWrap');
+  wrap.className = 'model-wrap state-0';
+  document.getElementById('emotionBadge').style.display = 'none';
+  document.getElementById('painStars').innerHTML = '';
+  document.getElementById('koOverlay').classList.remove('visible');
+  document.getElementById('logFeed').innerHTML = '';
+}
+</script>
+</body>
+</html>
